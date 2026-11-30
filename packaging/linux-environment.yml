@@ -1,0 +1,19 @@
+name: janus-build
+channels:
+  - conda-forge
+dependencies:
+  # This build includes generic JIT for OpenMP, CUDA, HIP and OpenCL.
+  - adaptivecpp=25.10.0=cuda129_llvm19_hb50d07e_10
+  - llvmdev=19.1.7
+  - cuda-cudart-dev=12.9
+  - hip-runtime-amd=6.3.3
+  - rocm-device-libs=6.3.3
+  - gxx_linux-64=14
+  - sysroot_linux-64=2.28
+  - spdlog=1.17
+  - meson=1.9.2
+  - ninja
+  - pkg-config
+  - patchelf
+  - python=3.12
+  - git

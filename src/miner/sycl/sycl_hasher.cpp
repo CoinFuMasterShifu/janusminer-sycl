@@ -125,7 +125,7 @@ struct Sha256tSyclGPUHasher::Impl {
     size_t max_results { 1u << 20 };
 
     HashrateWatcher hashrate_watcher;
-    ssize_t prev_hashrate { 0 };
+    int64_t prev_hashrate { 0 };
 
     std::thread worker;
 
@@ -176,15 +176,15 @@ struct Sha256tSyclGPUHasher::Impl {
 
     Allocator allocator() { return parent.cyclicQueue->allocator(); }
 
-    std::pair<Hashrate, ssize_t> hashrate_locked()
+    std::pair<Hashrate, int64_t> hashrate_locked()
     {
-        const ssize_t current = ssize_t(hashrate_watcher.hashrate().val);
-        const ssize_t delta = current - prev_hashrate;
+        const int64_t current = int64_t(hashrate_watcher.hashrate().val);
+        const int64_t delta = current - prev_hashrate;
         prev_hashrate = current;
         return { Hashrate(size_t(current)), delta };
     }
 
-    std::pair<Hashrate, ssize_t> hashrate()
+    std::pair<Hashrate, int64_t> hashrate()
     {
         std::lock_guard l(m);
         return hashrate_locked();
@@ -480,7 +480,7 @@ Sha256tSyclGPUHasher::~Sha256tSyclGPUHasher()
     impl.reset();
 }
 
-std::pair<Hashrate, ssize_t> Sha256tSyclGPUHasher::hashrate()
+std::pair<Hashrate, int64_t> Sha256tSyclGPUHasher::hashrate()
 {
     return impl->hashrate();
 }
@@ -525,7 +525,7 @@ Sha256tSyclHasher::~Sha256tSyclHasher()
 
 std::pair<uint64_t, std::vector<std::tuple<uint32_t, std::string, uint64_t>>> Sha256tSyclHasher::hashrates()
 {
-    std::vector<std::pair<Hashrate, ssize_t>> rates;
+    std::vector<std::pair<Hashrate, int64_t>> rates;
     rates.reserve(hashers.size());
     for (auto& h : hashers)
         rates.push_back(h->hashrate());

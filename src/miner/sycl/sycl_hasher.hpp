@@ -40,7 +40,7 @@ struct SyclDevice {
 std::vector<SyclDevice> sycl_devices();
 
 struct HashrateDelta {
-    ssize_t delta;
+    int64_t delta;
 };
 
 struct JobNonceRange {
@@ -77,7 +77,7 @@ public:
     const std::string deviceName;
 
 private:
-    std::pair<Hashrate, ssize_t> hashrate();
+    std::pair<Hashrate, int64_t> hashrate();
     void try_start();
     void stop_mining();
     void reset_start();
@@ -122,7 +122,7 @@ private:
 
     std::mutex m;
     job::Generator jobGenerator;
-    ssize_t totalHashrate { 0 };
+    int64_t totalHashrate { 0 };
     std::optional<Hashrate> verushashrate;
 
     std::mutex allocation_mutex;

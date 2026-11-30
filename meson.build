@@ -16,6 +16,10 @@ if cpp_compiler.has_argument('-Wno-deprecated-literal-operator')
 endif
 
 acpp = find_program('acpp', required : true)
+windows = host_machine.system() == 'windows'
+if windows
+  add_project_arguments('-DNOMINMAX', '-DWIN32_LEAN_AND_MEAN', language : 'cpp')
+endif
 
 acpp_info = run_command(acpp, '--acpp-version', check : true).stdout()
 acpp_root = '/opt/adaptivecpp'

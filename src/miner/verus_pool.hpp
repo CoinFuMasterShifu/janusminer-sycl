@@ -6,6 +6,7 @@
 #include "verusopt/verus_clhash_opt.hpp"
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -13,13 +14,13 @@
 namespace Verus {
 struct HashrateEstimator2 {
     struct Val {
-        ssize_t set(const Hashrate& hr)
+        int64_t set(const Hashrate& hr)
         {
-            auto res { ssize_t(hr.val) - v };
+            auto res { int64_t(hr.val) - v };
             v = hr.val;
             return res;
         };
-        ssize_t v { 0 };
+        int64_t v { 0 };
     };
 
 public:
@@ -38,7 +39,7 @@ public:
 
 private:
     std::map<size_t, Val> perDevice;
-    ssize_t total { 0 };
+    int64_t total { 0 };
 };
 }
 

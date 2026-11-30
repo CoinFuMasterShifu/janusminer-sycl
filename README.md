@@ -8,6 +8,70 @@ functionality as [janusminer](https://github.com/CoinFuMasterShifu/janusminer).
 The project is a standalone meson project. It is not wired into
 `janusminer` and it does not modify it.
 
+## Run a portable release
+
+Download the archive for your OS and extract the whole directory. Each archive
+contains the miner, the kernel benchmark, and the AdaptiveCpp runtime, LLVM
+tools and device bitcode needed for first-run JIT compilation. The host needs
+an x86-64 CPU with SSE4.2, AVX, AES-NI and PCLMULQDQ for Verus hashing, and
+a compatible vendor driver for GPU mining. [GitHub Releases](https://github.com/CoinFuMasterShifu/janusminer-sycl/releases)
+
+| Archive | Included SYCL backends |
+| --- | --- |
+| `janusminer-sycl-linux-x86_64.tar.gz` | NVIDIA CUDA 12, AMD HIP (ROCm 6.3), OpenCL and OpenMP CPU. CI tests on Debian 12. |
+| `janusminer-sycl-windows-x86_64.zip` | NVIDIA CUDA 12 and OpenMP CPU. CI tests on Windows Server 2022. |
+
+The Linux OpenCL backend needs a vendor OpenCL driver with SPIR-V ingestion
+and compatible unified memory support. The Linux launchers locate libraries
+relative to the extracted directory. Keep the directory together when moving it.
+
+From inside the extracted directory, run the standalone SYCL runtime check and then
+start the miner with your own pool details.
+
+```sh
+./sycl-jit-check
+./janusminer-sycl -u USER --password PASS -h POOL_HOST -p POOL_PORT
+```
+
+```powershell
+.\sycl-jit-check.exe
+.\janusminer-sycl.exe -u USER --password PASS -h POOL_HOST -p POOL_PORT
+```
+
+The runtime check prints the device it used. AdaptiveCpp can use the CPU when no
+compatible GPU is visible. To mine directly to a node, use `-a WALLETADDRESS`
+in place of the pool credentials and supply the node host and port.
+
+## Release builds
+
+The **Portable miner** workflow builds archives on pull requests, pushes to
+`master`, and manual runs. A pushed `v*` tag publishes both verified archives
+and `SHA256SUMS` to a GitHub Release. The version printed by the miner comes
+from `meson.build`. [Release workflow](.github/workflows/release.yml)
+
+Linux uses the pinned AdaptiveCpp 25.10 / LLVM 19 conda-forge build. Windows
+uses the most recent successful upstream AdaptiveCpp/LLVM 20 Windows build on
+`develop`. CI verifies the SDK archive against GitHub's artifact digest. Each
+miner archive includes its toolchain identity in `runtime-packages.txt` and
+redistribution notices in `licenses/`.
+
+To reproduce the Linux package with micromamba from the repository root, run
+
+```sh
+CONDA_OVERRIDE_CUDA=12.9 micromamba create -y -f packaging/linux-environment.yml
+micromamba run -n janus-build meson setup build --buildtype=release -Dsycl_target=generic
+micromamba run -n janus-build meson compile -C build janusminer-sycl gpu-bench sycl-jit-check
+micromamba run -n janus-build python packaging/package.py build dist
+```
+
+The workflow includes the Windows SDK and vcpkg setup. GitHub Actions compiles
+and packages the miner and its benchmark. The only application it runs from the
+archive is `sycl-jit-check`, which increments one integer from 41 to 42 on the
+OpenMP CPU backend. The check starts with an empty JIT cache and verifies that
+AdaptiveCpp wrote a compiled kernel. On your own GPU, use
+`python packaging/smoke.py ARCHIVE --backend cuda` to run the same arithmetic
+check on NVIDIA. The Linux archive also accepts `hip` and `ocl`.
+
 ## What is different
 
 The OpenCL hasher (`kernel.cl`, `cl_helper.hpp`, `opencl_hasher.*`) is replaced
