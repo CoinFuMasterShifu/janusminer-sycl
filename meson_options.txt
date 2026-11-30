@@ -1,0 +1,2 @@
+option('sycl_target', type : 'string', value : 'generic',
+  description : 'AdaptiveCpp target, for example generic, hip:gfx1103 or cuda:sm_89')

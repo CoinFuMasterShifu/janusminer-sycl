@@ -1,0 +1,23 @@
+package "janusminer-sycl"
+purpose "SYCL/CPU miner of the Warthog Network supporting algorithm change to Janushash.
+
+
+Based on janusminer by CoinFuMasterShifu, Pumbaa, Timon & Rafiki"
+
+# Options
+option "gpus" - "Specify SYCL devices as comma separated indices, optionally with a duty sleep in milliseconds, like \"0,2:5,3\". A missing :ms means 0 ms. By default all devices are used with 0 ms." string optional
+option "threads" t "Number of CPU worker threads, use 0 for hardware concurrency. " int default="0" optional
+option "host" h "Host (RPC-Node)" string default="localhost" optional
+option "port" p "Port (RPC-Node)" int default="3000" optional
+
+option "address" a "Specify address that is mined to (for mining directly to node)" string default="" typestr="WALLETADDRESS" optional
+
+option "queuesize" q "Queuesize in GB" int default="4" optional
+
+option "band-margin" - "Multiplier applied to the CPU rate when sizing the GPU selection band. 1.0 is the general default; 2 to 3 can help on shared-power APUs with raw feedback." double default="1.0" optional
+
+option "cpu-feedback" - "How the GPU band is sized: valid uses the pool-valid CPU rate (general default), raw uses the calibrated raw CPU capacity (shared-power APU tuning)." string default="valid" optional
+
+
+option "user" u "Enable stratum protocol and specify username" string default="" optional
+option "password" - "Password (for Stratum)" string default="" optional
