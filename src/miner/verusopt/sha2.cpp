@@ -626,7 +626,7 @@ void sha1_Final(SHA1_CTX* context, sha2_byte digest[]) {
 }
 
 
-void sha1_Raw(const sha2_byte* data, size_t len, uint8_t digest[SHA1_DIGEST_LENGTH]) {
+[[maybe_unused]] void sha1_Raw(const sha2_byte* data, size_t len, uint8_t digest[SHA1_DIGEST_LENGTH]) {
 	SHA1_CTX	context;
 	sha1_Init(&context);
 	sha1_Update(&context, data, len);
@@ -907,7 +907,7 @@ void sha256_Final(SHA256_CTX* context, sha2_byte digest[]) {
 }
 
 
-void sha256_Raw(const sha2_byte* data, size_t len, uint8_t digest[SHA256_DIGEST_LENGTH]) {
+[[maybe_unused]] void sha256_Raw(const sha2_byte* data, size_t len, uint8_t digest[SHA256_DIGEST_LENGTH]) {
 	SHA256_CTX	context;
 	sha256_Init(&context);
 	sha256_Update(&context, data, len);
@@ -1190,7 +1190,7 @@ void sha512_Final(SHA512_CTX* context, sha2_byte digest[]) {
 }
 
 
-void sha512_Raw(const sha2_byte* data, size_t len, uint8_t digest[SHA512_DIGEST_LENGTH]) {
+[[maybe_unused]] void sha512_Raw(const sha2_byte* data, size_t len, uint8_t digest[SHA512_DIGEST_LENGTH]) {
 	SHA512_CTX	context;
 	sha512_Init(&context);
 	sha512_Update(&context, data, len);

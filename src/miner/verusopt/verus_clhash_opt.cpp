@@ -5,11 +5,11 @@
 #include "general/hex.hpp"
 #include "spdlog/spdlog.h"
 #include <span>
+#include <cstring>
 namespace {
 #include "./memzero.cpp"
 #include "./sha2.cpp"
 }
-#include "crypto/hasher_sha256.hpp"
 #include <chrono>
 #include <iostream>
 
@@ -90,11 +90,13 @@ namespace {
     s2 = _mm_unpackhi_epi32(s1, tmp); \
     s1 = _mm_unpacklo_epi32(s1, tmp);
 
-#define TRUNCSTORE(out, s0, s1, s2, s3)     \
-    *(u64*)(out) = *(((u64*)&s0 + 1));      \
-    *(u64*)(out + 8) = *(((u64*)&s1 + 1));  \
-    *(u64*)(out + 16) = *(((u64*)&s2 + 0)); \
-    *(u64*)(out + 24) = *(((u64*)&s3 + 0));
+#define TRUNCSTORE(out, s0, s1, s2, s3)                         \
+    do {                                                        \
+        std::memcpy((out), ((const uint8_t*)&(s0)) + 8, 8);      \
+        std::memcpy((out) + 8, ((const uint8_t*)&(s1)) + 8, 8);  \
+        std::memcpy((out) + 16, ((const uint8_t*)&(s2)) + 0, 8); \
+        std::memcpy((out) + 24, ((const uint8_t*)&(s3)) + 0, 8); \
+    } while (0)
 
 static const unsigned char rc_raw[40][16] = {
     { 0x9d, 0x7b, 0x81, 0x75, 0xf0, 0xfe, 0xc5, 0xb2, 0x0a, 0xc0, 0x20, 0xe6,
@@ -1319,11 +1321,7 @@ inline bool JanusMinerOpt::mine_job_v2_1(MineResult& res, const CandidateBatch& 
                 // spdlog::info("janushash(header): {}< {}", janushash.to_double(), 1 / job.targetV2.difficulty());
                 // spdlog::info("header: {}", serialize_hex(header));
                 // spdlog::info("sha256thash: {}", serialize_hex(dummySha256tHash));
-                auto hs { hashSHA256(hashSHA256(hashSHA256(header))) };
-                // spdlog::info("SHA256(header): {}", serialize_hex(hs));
                 // spdlog::info("SHA256tFloat: {}", sha256tFloat.to_double());
-                CustomFloat hsf { hs };
-                // spdlog::info("SHA256tFloat2: {}", hsf.to_double());
                 // spdlog::info("verush(header): {}", serialize_hex(verus_hash(header)));
                 // spdlog::info("verusFloat: {}", verusFloat.to_double());
                 // spdlog::info("j {}, {}", j, span[j].nonce());
@@ -1410,11 +1408,7 @@ inline bool JanusMinerOpt::mine_job_v2_2(MineResult& res, const CandidateBatch& 
                 // spdlog::info("janushash(header): {}< {}", janushash.to_double(), 1 / job.targetV2.difficulty());
                 // spdlog::info("header: {}", serialize_hex(header));
                 // spdlog::info("sha256thash: {}", serialize_hex(dummySha256tHash));
-                auto hs { hashSHA256(hashSHA256(hashSHA256(header))) };
-                // spdlog::info("SHA256(header): {}", serialize_hex(hs));
                 // spdlog::info("SHA256tFloat: {}", sha256tFloat.to_double());
-                CustomFloat hsf { hs };
-                // spdlog::info("SHA256tFloat2: {}", hsf.to_double());
                 // spdlog::info("verush(header): {}", serialize_hex(curHash));
                 // spdlog::info("verusFloat: {}", verusFloat.to_double());
                 // spdlog::info("j {}, {}", j, span[j].nonce());

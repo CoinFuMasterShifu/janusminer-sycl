@@ -633,20 +633,23 @@ u128 _mm_mulhrs_epi16_emu(__m128i _a, __m128i _b) {
 
 inline u128 _mm_set_epi64x_emu(uint64_t hi, uint64_t lo) {
   __m128i result;
-  ((uint64_t *)&result)[0] = lo;
-  ((uint64_t *)&result)[1] = hi;
+  memcpy(&result, &lo, 8);
+  memcpy((uint8_t *)&result + 8, &hi, 8);
   return result;
 }
 
 inline u128 _mm_cvtsi64_si128_emu(uint64_t lo) {
   __m128i result;
-  ((uint64_t *)&result)[0] = lo;
-  ((uint64_t *)&result)[1] = 0;
+  const uint64_t zero = 0;
+  memcpy(&result, &lo, 8);
+  memcpy((uint8_t *)&result + 8, &zero, 8);
   return result;
 }
 
 inline int64_t _mm_cvtsi128_si64_emu(const __m128i &a) {
-  return *(const int64_t *)&a;
+  int64_t v;
+  memcpy(&v, &a, 8);
+  return v;
 }
 
 // inline int32_t _mm_cvtsi128_si32_emu(const __m128i &a) {
@@ -655,9 +658,11 @@ inline int64_t _mm_cvtsi128_si64_emu(const __m128i &a) {
 
 inline u128 _mm_cvtsi32_si128_emu(uint32_t lo) {
   __m128i result;
-  ((uint32_t *)&result)[0] = lo;
-  ((uint32_t *)&result)[1] = 0;
-  ((uint64_t *)&result)[1] = 0;
+  const uint32_t zero32 = 0;
+  const uint64_t zero64 = 0;
+  memcpy(&result, &lo, 4);
+  memcpy((uint8_t *)&result + 4, &zero32, 4);
+  memcpy((uint8_t *)&result + 8, &zero64, 8);
 
   /*
   const __m128i testresult = _mm_cvtsi32_si128(lo);
