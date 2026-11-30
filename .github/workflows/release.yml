@@ -1,0 +1,170 @@
+name: Portable miner
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: mamba-org/setup-micromamba@v2
+        env:
+          CONDA_OVERRIDE_CUDA: '12.9'
+        with:
+          environment-file: packaging/linux-environment.yml
+          generate-run-shell: true
+      - name: Build and package
+        shell: micromamba-shell {0}
+        run: |
+          set -eu
+          meson setup build --buildtype=release -Dsycl_target=generic
+          meson compile -C build janusminer-sycl gpu-bench sycl-jit-check
+          python packaging/package.py build dist
+      - name: JIT one integer increment in a clean Debian container
+        run: |
+          docker run --rm --network none \
+            -v "$PWD/dist:/release:ro" -v "$PWD/packaging:/check:ro" \
+            python:3.12-slim-bookworm python /check/smoke.py /release/janusminer-sycl-linux-x86_64.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-release
+          path: dist/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Install AdaptiveCpp with LLVM 20
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = 'AdaptiveCpp/AdaptiveCpp'
+          $name = 'AdaptiveCpp-LLVM20-Win'
+          $runs = gh api "repos/$repo/actions/workflows/windows-acppllvm.yml/runs?branch=develop&event=push&status=success&per_page=1" | ConvertFrom-Json
+          $run = $runs.workflow_runs[0]
+          $assets = gh api "repos/$repo/actions/runs/$($run.id)/artifacts" | ConvertFrom-Json
+          $asset = $assets.artifacts | Where-Object { $_.name -eq $name -and !$_.expired }
+          if (!$asset.digest) { throw "Missing upstream artifact or digest for run $($run.id)" }
+          $zip = "$env:RUNNER_TEMP/toolchain.zip"
+          curl.exe -fsSL --retry 3 "https://nightly.link/$repo/actions/runs/$($run.id)/$name.zip" -o $zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ("sha256:$((Get-FileHash $zip -Algorithm SHA256).Hash)" -ne $asset.digest) { throw 'SDK checksum mismatch' }
+          $sdk = "$env:RUNNER_TEMP/acpp"
+          7z x $zip "-o$sdk" -bso0 -bsp0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "ACPP_ROOT=$sdk" >> $env:GITHUB_ENV
+          "ACPP_COMMIT=$($run.head_sha)" >> $env:GITHUB_ENV
+          "$sdk/bin" >> $env:GITHUB_PATH
+      - name: Install host dependencies
+        run: |
+          python -m pip install meson==1.9.2 ninja==1.13.0 pefile==2024.8.26
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $deps = "$env:RUNNER_TEMP/janus-deps"
+          vcpkg install --triplet x64-windows --x-manifest-root=packaging/windows "--x-install-root=$deps"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "JANUS_VCPKG_PREFIX=$deps/x64-windows" >> $env:GITHUB_ENV
+          "CMAKE_PREFIX_PATH=$deps/x64-windows" >> $env:GITHUB_ENV
+          "$deps/x64-windows/bin" >> $env:GITHUB_PATH
+      - name: Build and package
+        env:
+          CC: clang-cl
+          CXX: clang-cl
+        run: |
+          meson setup build --buildtype=release -Dsycl_target=generic
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          meson compile -C build janusminer-sycl gpu-bench sycl-jit-check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python packaging/package.py build dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: dist/*.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  windows-smoke:
+    needs: windows
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: dist
+      - name: JIT one integer increment on a fresh runner
+        run: python packaging/smoke.py dist/janusminer-sycl-windows-x86_64.zip
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows-smoke]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-release'
+          merge-multiple: true
+          path: dist
+      - name: Publish verified archives
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          linux=janusminer-sycl-linux-x86_64.tar.gz
+          windows=janusminer-sycl-windows-x86_64.zip
+          sha256sum "$linux" "$windows" > SHA256SUMS
+          if ! draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            gh release create "$TAG" --verify-tag --generate-notes --draft
+            draft=true
+          fi
+          if [[ "$draft" == true ]]; then
+            gh release upload "$TAG" "$linux" "$windows" SHA256SUMS --clobber
+            gh release edit "$TAG" --draft=false
+          else
+            # A tag can also be created from the Releases UI. Preserve existing
+            # public assets, including on a retry after a partial upload.
+            names=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+            existing=()
+            missing=()
+            for asset in "$linux" "$windows" SHA256SUMS; do
+              if grep -Fxq "$asset" <<<"$names"; then
+                existing+=("$asset")
+              else
+                missing+=("$asset")
+              fi
+            done
+            if (( ${#missing[@]} )); then
+              for asset in "${existing[@]}"; do
+                gh release download "$TAG" --pattern "$asset" --clobber
+              done
+              if grep -Fxq SHA256SUMS <<<"$names"; then
+                sha256sum "$linux" "$windows" | diff - SHA256SUMS
+              else
+                sha256sum "$linux" "$windows" > SHA256SUMS
+              fi
+              gh release upload "$TAG" "${missing[@]}"
+            fi
+          fi

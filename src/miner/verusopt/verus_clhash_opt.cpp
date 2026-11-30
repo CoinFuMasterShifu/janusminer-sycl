@@ -6,10 +6,6 @@
 #include "spdlog/spdlog.h"
 #include <span>
 #include <cstring>
-namespace {
-#include "./memzero.cpp"
-#include "./sha2.cpp"
-}
 #include <chrono>
 #include <iostream>
 
@@ -1220,7 +1216,7 @@ void JanusMinerOpt::check_set_header(const std::array<uint8_t, 76>& newheader)
         return;
     fresh = false;
     std::copy(newheader.begin(), newheader.end(), header.begin());
-    memset(header.begin() + 76, 0, 4);
+    memset(header.data() + 76, 0, 4);
     vh.reset();
     vh.write(header.data(), header.size(), haraka512);
 
@@ -1239,7 +1235,7 @@ void JanusMinerOpt::check_set_header(const std::array<uint8_t, 76>& newheader)
 [[nodiscard]] inline uint32_t extract_version(const std::array<uint8_t, 76>& header)
 {
     uint32_t res;
-    const auto* from { header.begin() + 68 };
+    const auto* from { header.data() + 68 };
     memcpy(&res, from, 4);
     res = hton32(res);
     return res;
