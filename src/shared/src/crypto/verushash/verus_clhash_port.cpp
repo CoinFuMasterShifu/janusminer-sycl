@@ -632,23 +632,25 @@ u128 _mm_mulhrs_epi16_emu(__m128i _a, __m128i _b) {
 }
 
 inline u128 _mm_set_epi64x_emu(uint64_t hi, uint64_t lo) {
-  __m128i result;
-  memcpy(&result, &lo, 8);
-  memcpy((uint8_t *)&result + 8, &hi, 8);
+  static_assert(sizeof(u128) == 2 * sizeof(uint64_t));
+  const uint64_t parts[2] { lo, hi };
+  u128 result;
+  memcpy(&result, parts, sizeof(result));
   return result;
 }
 
 inline u128 _mm_cvtsi64_si128_emu(uint64_t lo) {
-  __m128i result;
-  const uint64_t zero = 0;
-  memcpy(&result, &lo, 8);
-  memcpy((uint8_t *)&result + 8, &zero, 8);
+  static_assert(sizeof(u128) == 2 * sizeof(uint64_t));
+  const uint64_t parts[2] { lo, 0 };
+  u128 result;
+  memcpy(&result, parts, sizeof(result));
   return result;
 }
 
 inline int64_t _mm_cvtsi128_si64_emu(const __m128i &a) {
+  static_assert(sizeof(int64_t) == sizeof(uint64_t));
   int64_t v;
-  memcpy(&v, &a, 8);
+  memcpy(&v, &a, sizeof(v));
   return v;
 }
 
@@ -657,12 +659,10 @@ inline int64_t _mm_cvtsi128_si64_emu(const __m128i &a) {
 // }
 
 inline u128 _mm_cvtsi32_si128_emu(uint32_t lo) {
-  __m128i result;
-  const uint32_t zero32 = 0;
-  const uint64_t zero64 = 0;
-  memcpy(&result, &lo, 4);
-  memcpy((uint8_t *)&result + 4, &zero32, 4);
-  memcpy((uint8_t *)&result + 8, &zero64, 8);
+  static_assert(sizeof(u128) == 4 * sizeof(uint32_t));
+  const uint32_t parts[4] { lo, 0, 0, 0 };
+  u128 result;
+  memcpy(&result, parts, sizeof(result));
 
   /*
   const __m128i testresult = _mm_cvtsi32_si128(lo);
@@ -683,23 +683,11 @@ u128 _mm_setr_epi8_emu(uint8_t c0, uint8_t c1, uint8_t c2, uint8_t c3, uint8_t c
                        uint8_t c5, uint8_t c6, uint8_t c7, uint8_t c8, uint8_t c9,
                        uint8_t c10, uint8_t c11, uint8_t c12, uint8_t c13,
                        uint8_t c14, uint8_t c15) {
-  __m128i result;
-  ((uint8_t *)&result)[0] = c0;
-  ((uint8_t *)&result)[1] = c1;
-  ((uint8_t *)&result)[2] = c2;
-  ((uint8_t *)&result)[3] = c3;
-  ((uint8_t *)&result)[4] = c4;
-  ((uint8_t *)&result)[5] = c5;
-  ((uint8_t *)&result)[6] = c6;
-  ((uint8_t *)&result)[7] = c7;
-  ((uint8_t *)&result)[8] = c8;
-  ((uint8_t *)&result)[9] = c9;
-  ((uint8_t *)&result)[10] = c10;
-  ((uint8_t *)&result)[11] = c11;
-  ((uint8_t *)&result)[12] = c12;
-  ((uint8_t *)&result)[13] = c13;
-  ((uint8_t *)&result)[14] = c14;
-  ((uint8_t *)&result)[15] = c15;
+  static_assert(sizeof(u128) == 16);
+  const uint8_t parts[16] { c0, c1, c2, c3, c4, c5, c6, c7,
+                            c8, c9, c10, c11, c12, c13, c14, c15 };
+  u128 result;
+  memcpy(&result, parts, sizeof(result));
 
   /*
   const __m128i testresult =
